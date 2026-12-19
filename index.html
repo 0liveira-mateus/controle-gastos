@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Gastos</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f5f6f8;
+    color: #1c1f23;
+    font-size: 16px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: #5a6270; text-transform: uppercase; letter-spacing: .04em; }
+  .card {
+    background: #fff;
+    border: 1px solid #e3e6ea;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  label { display: block; font-size: 13px; color: #5a6270; margin-bottom: 4px; }
+  input, select, button { font-family: inherit; font-size: 16px; }
+  input, select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #ccd2da;
+    border-radius: 7px;
+    background: #fff;
+    color: #1c1f23;
+  }
+  input:focus, select:focus { outline: 2px solid #2f6feb; outline-offset: -1px; border-color: #2f6feb; }
+  .renda-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  .renda-row > div { flex: 1 1 180px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  button {
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 7px;
+    background: #2f6feb;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: #2559c4; }
+  button.sec { background: #eceff3; color: #2b3139; font-weight: 500; }
+  button.sec:hover { background: #dfe3e9; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 14px; }
+  .stat .k { font-size: 12px; color: #5a6270; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pos { color: #117a3d; }
+  .neg { color: #c02626; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eceff3; font-size: 15px; }
+  th { font-size: 12px; color: #5a6270; text-transform: uppercase; letter-spacing: .04em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; cursor: pointer; border: 0; color: #1c1f23;
+  }
+  .badge.pago { background: #cdecd8; }
+  .badge.apagar { background: #f8d2d2; }
+  .del { background: none; color: #97a0ad; font-size: 20px; padding: 0 8px; font-weight: 400; }
+  .del:hover { background: none; color: #c02626; }
+  .empty { color: #8a929e; font-size: 15px; padding: 14px 0; }
+  .table-scroll { overflow-x: auto; }
+  .note { font-size: 13px; color: #6b7280; margin-top: 10px; line-height: 1.5; }
+  @media (max-width: 560px) { body { padding: 12px; } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Controle de Gastos</h1>
+
+  <div class="card">
+    <div class="renda-row">
+      <div>
+        <label for="renda">Renda do mês</label>
+        <input id="renda" type="text" inputmode="decimal" placeholder="0,00">
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-bottom:16px">
+    <div class="stat"><div class="k">Total gastos</div><div class="v" id="s-total">—</div></div>
+    <div class="stat"><div class="k">Já pago</div><div class="v" id="s-pago">—</div></div>
+    <div class="stat"><div class="k">A pagar</div><div class="v" id="s-apagar">—</div></div>
+    <div class="stat"><div class="k">Saldo atual</div><div class="v" id="s-atual">—</div></div>
+    <div class="stat"><div class="k">Saldo previsto</div><div class="v" id="s-previsto">—</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Novo gasto</h2>
+    <form id="form">
+      <div class="form-grid">
+        <div>
+          <label for="f-data">Data</label>
+          <input id="f-data" type="date" required>
+        </div>
+        <div style="grid-column: span 2; min-width:0">
+          <label for="f-desc">Descrição</label>
+          <input id="f-desc" type="text" required placeholder="Ex: Aluguel">
+        </div>
+        <div>
+          <label for="f-cat">Categoria</label>
+          <select id="f-cat"></select>
+        </div>
+        <div>
+          <label for="f-valor">Valor</label>
+          <input id="f-valor" type="text" inputmode="decimal" required placeholder="0,00">
+        </div>
+        <div>
+          <label for="f-status">Status</label>
+          <select id="f-status">
+            <option value="A Pagar">A Pagar</option>
+            <option value="Pago">Pago</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit">Adicionar</button>
+      <div class="note" id="erro" role="alert"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Lançamentos</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th><th>Descrição</th><th class="hide-sm">Categoria</th>
+            <th class="num">Valor</th><th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="vazio">Nenhum gasto lançado ainda.</div>
+  </div>
+
+  <div class="card">
+    <h2>Por categoria</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Categoria</th><th class="num">Pago</th><th class="num">A pagar</th><th class="num">Total</th></tr></thead>
+        <tbody id="cat-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Backup</h2>
+    <div class="btn-row">
+      <button class="sec" id="b-json">Exportar JSON</button>
+      <button class="sec" id="b-import">Importar JSON</button>
+      <button class="sec" id="b-csv">Exportar CSV</button>
+      <input id="file" type="file" accept="application/json,.json" hidden>
+    </div>
+    <div class="note">
+      Os dados ficam salvos neste navegador/aparelho. Para usar no celular e no PC com os mesmos
+      lançamentos, exporte o JSON num e importe no outro.
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CATEGORIAS = ["Moradia", "Alimentação", "Transporte", "Saúde", "Educação",
+                    "Lazer", "Assinaturas", "Cartão de Crédito", "Outros"];
+  var KEY = "controle-gastos-v1";
+
+  var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+  var state = { renda: 0, gastos: [] };
+
+  function parseMoney(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    s = s.replace(/R\$/gi, "").replace(/[\s\u00A0]/g, "");
+    if (!s) return NaN;
+    if (!/^[-+]?[\d.,]+$/.test(s)) return NaN;
+    var hasComma = s.indexOf(",") !== -1;
+    var hasDot = s.indexOf(".") !== -1;
+    if (hasComma && hasDot) {
+      if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else {
+        s = s.replace(/,/g, "");
+      }
+    } else if (hasComma) {
+      s = s.replace(/,/g, ".");
+    } else if (hasDot && /^[-+]?\d{1,3}(\.\d{3})+$/.test(s)) {
+      s = s.replace(/\./g, "");
+    }
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  function fmtData(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : String(iso || "");
+  }
+
+  function load() {
+    var raw;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+    if (!raw) return;
+    var data;
+    try { data = JSON.parse(raw); } catch (e) { return; }
+    applyData(data);
+  }
+
+  function applyData(data) {
+    if (!data || typeof data !== "object") return false;
+    var renda = Number(data.renda);
+    state.renda = isFinite(renda) ? renda : 0;
+    state.gastos = [];
+    var list = Array.isArray(data.gastos) ? data.gastos : [];
+    for (var i = 0; i < list.length; i++) {
+      var g = list[i];
+      if (!g || typeof g !== "object") continue;
+      var valor = Number(g.valor);
+      state.gastos.push({
+        data: String(g.data == null ? "" : g.data),
+        desc: String(g.desc == null ? "" : g.desc),
+        cat: CATEGORIAS.indexOf(String(g.cat)) !== -1 ? String(g.cat) : "Outros",
+        valor: isFinite(valor) ? valor : 0,
+        status: String(g.status) === "Pago" ? "Pago" : "A Pagar"
+      });
+    }
+    return true;
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  function totals() {
+    var total = 0, pago = 0;
+    for (var i = 0; i < state.gastos.length; i++) {
+      var g = state.gastos[i];
+      total += g.valor;
+      if (g.status === "Pago") pago += g.valor;
+    }
+    return { total: total, pago: pago, apagar: total - pago };
+  }
+
+  function setMoney(el, n) {
+    el.textContent = brl.format(n);
+    el.classList.remove("pos", "neg");
+    if (n > 0) el.classList.add("pos");
+    else if (n < 0) el.classList.add("neg");
+  }
+
+  function render() {
+    var t = totals();
+    document.getElementById("s-total").textContent = brl.format(t.total);
+    document.getElementById("s-pago").textContent = brl.format(t.pago);
+    document.getElementById("s-apagar").textContent = brl.format(t.apagar);
+    setMoney(document.getElementById("s-atual"), state.renda - t.pago);
+    setMoney(document.getElementById("s-previsto"), state.renda - t.total);
+
+    var tbody = document.getElementById("tbody");
+    tbody.textContent = "";
+
+    var idx = state.gastos.map(function (g, i) { return i; });
+    idx.sort(function (a, b) {
+      var da = state.gastos[a].data, db = state.gastos[b].data;
+      if (da === db) return a - b;
+      return da < db ? -1 : 1;
+    });
+
+    for (var k = 0; k < idx.length; k++) {
+      (function (i) {
+        var g = state.gastos[i];
+        var tr = document.createElement("tr");
+
+        var td1 = document.createElement("td");
+        td1.textContent = fmtData(g.data);
+        tr.appendChild(td1);
+
+        var td2 = document.createElement("td");
+        td2.textContent = g.desc;
+        tr.appendChild(td2);
+
+        var td3 = document.createElement("td");
+        td3.className = "hide-sm";
+        td3.textContent = g.cat;
+        tr.appendChild(td3);
+
+        var td4 = document.createElement("td");
+        td4.className = "num";
+        td4.textContent = brl.format(g.valor);
+        tr.appendChild(td4);
+
+        var td5 = document.createElement("td");
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "badge " + (g.status === "Pago" ? "pago" : "apagar");
+        b.textContent = g.status;
+        b.title = "Clique para alternar";
+        b.addEventListener("click", function () {
+          state.gastos[i].status = state.gastos[i].status === "Pago" ? "A Pagar" : "Pago";
+          save(); render();
+        });
+        td5.appendChild(b);
+        tr.appendChild(td5);
+
+        var td6 = document.createElement("td");
+        var d = document.createElement("button");
+        d.type = "button";
+        d.className = "del";
+        d.textContent = "\u00d7";
+        d.title = "Remover";
+        d.setAttribute("aria-label", "Remover lançamento");
+        d.addEventListener("click", function () {
+          state.gastos.splice(i, 1);
+          save(); render();
+        });
+        td6.appendChild(d);
+        tr.appendChild(td6);
+
+        tbody.appendChild(tr);
+      })(idx[k]);
+    }
+
+    document.getElementById("vazio").style.display = state.gastos.length ? "none" : "block";
+
+    var cb = document.getElementById("cat-body");
+    cb.textContent = "";
+    for (var c = 0; c < CATEGORIAS.length; c++) {
+      var cat = CATEGORIAS[c];
+      var cp = 0, ca = 0;
+      for (var j = 0; j < state.gastos.length; j++) {
+        if (state.gastos[j].cat !== cat) continue;
+        if (state.gastos[j].status === "Pago") cp += state.gastos[j].valor;
+        else ca += state.gastos[j].valor;
+      }
+      var tr2 = document.createElement("tr");
+      var c1 = document.createElement("td"); c1.textContent = cat; tr2.appendChild(c1);
+      var c2 = document.createElement("td"); c2.className = "num"; c2.textContent = brl.format(cp); tr2.appendChild(c2);
+      var c3 = document.createElement("td"); c3.className = "num"; c3.textContent = brl.format(ca); tr2.appendChild(c3);
+      var c4 = document.createElement("td"); c4.className = "num"; c4.textContent = brl.format(cp + ca); tr2.appendChild(c4);
+      cb.appendChild(tr2);
+    }
+  }
+
+  function download(name, text, mime) {
+    var blob = new Blob([text], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // ---- setup ----
+  var selCat = document.getElementById("f-cat");
+  for (var i = 0; i < CATEGORIAS.length; i++) {
+    var o = document.createElement("option");
+    o.value = CATEGORIAS[i];
+    o.textContent = CATEGORIAS[i];
+    selCat.appendChild(o);
+  }
+
+  load();
+
+  var rendaEl = document.getElementById("renda");
+  rendaEl.value = state.renda ? state.renda.toFixed(2).replace(".", ",") : "";
+  rendaEl.addEventListener("input", function () {
+    var n = parseMoney(rendaEl.value);
+    state.renda = isFinite(n) ? n : 0;
+    save(); render();
+  });
+
+  var erro = document.getElementById("erro");
+  document.getElementById("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var valor = parseMoney(document.getElementById("f-valor").value);
+    if (!isFinite(valor) || valor <= 0) {
+      erro.textContent = "Valor inválido. Use por exemplo 150,50 ou 1.500,00.";
+      return;
+    }
+    var desc = document.getElementById("f-desc").value.trim();
+    if (!desc) { erro.textContent = "Preencha a descrição."; return; }
+    erro.textContent = "";
+    state.gastos.push({
+      data: document.getElementById("f-data").value,
+      desc: desc,
+      cat: selCat.value,
+      valor: valor,
+      status: document.getElementById("f-status").value
+    });
+    save(); render();
+    document.getElementById("f-desc").value = "";
+    document.getElementById("f-valor").value = "";
+    document.getElementById("f-desc").focus();
+  });
+
+  document.getElementById("b-json").addEventListener("click", function () {
+    download("controle-gastos.json", JSON.stringify(state, null, 2), "application/json");
+  });
+
+  document.getElementById("b-csv").addEventListener("click", function () {
+    var rows = [["Data", "Descrição", "Categoria", "Valor", "Status"]];
+    for (var i = 0; i < state.gastos.length; i++) {
+      var g = state.gastos[i];
+      rows.push([fmtData(g.data), g.desc, g.cat, g.valor.toFixed(2).replace(".", ","), g.status]);
+    }
+    var csv = rows.map(function (r) {
+      return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(";");
+    }).join("\r\n");
+    download("controle-gastos.csv", "\ufeff" + csv, "text/csv;charset=utf-8");
+  });
+
+  var fileEl = document.getElementById("file");
+  document.getElementById("b-import").addEventListener("click", function () { fileEl.click(); });
+  fileEl.addEventListener("change", function () {
+    var f = fileEl.files && fileEl.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var data = null;
+      try { data = JSON.parse(String(fr.result)); } catch (e) { data = null; }
+      if (!applyData(data)) {
+        erro.textContent = "Arquivo inválido. Use um JSON exportado por esta página.";
+      } else {
+        erro.textContent = "";
+        rendaEl.value = state.renda ? state.renda.toFixed(2).replace(".", ",") : "";
+        save(); render();
+      }
+      fileEl.value = "";
+    };
+    fr.readAsText(f);
+  });
+
+  var hoje = new Date();
+  document.getElementById("f-data").value =
+    hoje.getFullYear() + "-" +
+    String(hoje.getMonth() + 1).padStart(2, "0") + "-" +
+    String(hoje.getDate()).padStart(2, "0");
+
+  render();
+})();
+</script>
+</body>
+</html>
